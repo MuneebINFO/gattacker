@@ -1,0 +1,210 @@
+[
+    {
+        "uuid": "1801",
+        "name": "Generic Attribute",
+        "type": "org.bluetooth.service.generic_attribute",
+        "startHandle": 1,
+        "endHandle": 9,
+        "characteristics": [
+            {
+                "uuid": "2a05",
+                "name": "Service Changed",
+                "properties": [
+                    "indicate"
+                ],
+                "value": "",
+                "descriptors": [],
+                "startHandle": 2,
+                "valueHandle": 3
+            },
+            {
+                "uuid": "2b3a",
+                "name": null,
+                "properties": [
+                    "read"
+                ],
+                "value": "00",
+                "descriptors": [],
+                "startHandle": 4,
+                "valueHandle": 5,
+                "asciiValue": " "
+            },
+            {
+                "uuid": "2b29",
+                "name": null,
+                "properties": [
+                    "read",
+                    "write"
+                ],
+                "value": "00",
+                "descriptors": [],
+                "startHandle": 6,
+                "valueHandle": 7,
+                "asciiValue": " "
+            },
+            {
+                "uuid": "2b2a",
+                "name": null,
+                "properties": [
+                    "read"
+                ],
+                "value": "3f84a4601a726c0348116aed7836c344",
+                "descriptors": [],
+                "startHandle": 8,
+                "valueHandle": 9,
+                "asciiValue": "?  ` rl H j x6 D"
+            }
+        ]
+    },
+    {
+        "uuid": "1800",
+        "name": "Generic Access",
+        "type": "org.bluetooth.service.generic_access",
+        "startHandle": 20,
+        "endHandle": 26,
+        "characteristics": [
+            {
+                "uuid": "2a00",
+                "name": "Device Name",
+                "properties": [
+                    "read"
+                ],
+                "value": "47616c6178792057617463683420436c617373696320283256505a29",
+                "descriptors": [],
+                "startHandle": 21,
+                "valueHandle": 22,
+                "asciiValue": "Galaxy Watch4 Classic (2VPZ)"
+            },
+            {
+                "uuid": "2a01",
+                "name": "Appearance",
+                "properties": [
+                    "read"
+                ],
+                "value": "0000",
+                "descriptors": [],
+                "startHandle": 23,
+                "valueHandle": 24,
+                "asciiValue": "  "
+            },
+            {
+                "uuid": "2aa6",
+                "name": "Central Address Resolution",
+                "properties": [
+                    "read"
+                ],
+                "value": "01",
+                "descriptors": [],
+                "startHandle": 25,
+                "valueHandle": 26,
+                "asciiValue": " "
+            }
+        ]
+    },
+    {
+        "uuid": "e73e0001ef1b4e7482912e4f3164f3b5",
+        "name": null,
+        "type": null,
+        "startHandle": 144,
+        "endHandle": 146,
+        "characteristics": [
+            {
+                "uuid": "e73e0002ef1b4e7482912e4f3164f3b5",
+                "name": null,
+                "properties": [
+                    "read"
+                ],
+                "value": "24000000",
+                "descriptors": [],
+                "startHandle": 145,
+                "valueHandle": 146,
+                "asciiValue": "$   "
+            }
+        ]
+    },
+    {
+        "uuid": "eed6d5ccc3b24d7b8c6b7acbf7965bb6",
+        "name": null,
+        "type": null,
+        "startHandle": 147,
+        "endHandle": 150,
+        "characteristics": [
+            {
+                "uuid": "2fb6a5aa12194129bc97dd4df70613cd",
+                "name": null,
+                "properties": [
+                    "write",
+                    "notify",
+                    "writeWithoutResponse"
+                ],
+                "value": "",
+                "descriptors": [
+                    {
+                        "handle": 150,
+                        "uuid": "2902",
+                        "value": ""
+                    }
+                ],
+                "startHandle": 148,
+                "valueHandle": 149
+            }
+        ]
+    },
+    {
+        "uuid": "180a",
+        "name": "Device Information",
+        "type": "org.bluetooth.service.device_information",
+        "startHandle": 151,
+        "endHandle": 65535,
+        "characteristics": [
+            {
+                "uuid": "2a26",
+                "name": "Firmware Revision String",
+                "properties": [
+                    "read"
+                ],
+                "value": "33362e35",
+                "descriptors": [],
+                "startHandle": 152,
+                "valueHandle": 153,
+                "asciiValue": "36.5"
+            },
+            {
+                "uuid": "2a28",
+                "name": "Software Revision String",
+                "properties": [
+                    "read"
+                ],
+                "value": "323634333330303836",
+                "descriptors": [],
+                "startHandle": 154,
+                "valueHandle": 155,
+                "asciiValue": "264330086"
+            },
+            {
+                "uuid": "2a29",
+                "name": "Manufacturer Name String",
+                "properties": [
+                    "read"
+                ],
+                "value": "73616d73756e67",
+                "descriptors": [],
+                "startHandle": 156,
+                "valueHandle": 157,
+                "asciiValue": "samsung"
+            },
+            {
+                "uuid": "2a24",
+                "name": "Model Number String",
+                "properties": [
+                    "read"
+                ],
+                "value": "534d2d52383930",
+                "descriptors": [],
+                "startHandle": 158,
+                "valueHandle": 159,
+                "asciiValue": "SM-R890"
+            }
+        ]
+    }
+]

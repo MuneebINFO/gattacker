@@ -1,0 +1,6 @@
+node_modules/
+*.bak
+*.bak[0-9]
+sap-sim2.js
+devices/*.adv.json
+!devices/7ba090c1d0e5_Galaxy-Watch4-Classic-2VPZ-.adv.json

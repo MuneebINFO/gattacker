@@ -5,6 +5,10 @@ var bleno = require('./lib/bleno');
 var fs = require('fs');
 var util = require('util');
 var utils = require('./lib/utils')
+var SapSim = require('./sap-sim').SapSim;
+var sapSim = new SapSim(console.log);
+var SAP_SIM_UUID = '2fb6a5aa12194129bc97dd4df70613cd';
+
 var hookFunctions = require('./hookFunctions/pos.js');
 var path=require('path');
 var events = require('events');
@@ -56,7 +60,15 @@ if (opt.options.static) {
   //local eventEmitter to get events from hook functions
   var wsclient = new events.EventEmitter();
   wsclient.write = function (peripheralId, serviceUuid, uuid) { console.log('static run write not defined in hooks ' + getServiceNames(serviceUuid, uuid)); };
-  wsclient.read = function (peripheralId, serviceUuid, uuid) { console.log('static run read not defined in hooks '+ getServiceNames(serviceUuid, uuid)); };
+  wsclient.read = function (peripheralId, serviceUuid, uuid, callback) {
+    console.log('static run read ' + getServiceNames(serviceUuid, uuid));
+    var svc, ch;
+    services.forEach(function(s) { if (s.uuid === serviceUuid) svc = s; });
+    if (svc) { svc.characteristics.forEach(function(c) { if (c.uuid === uuid) ch = c; }); }
+    if (callback) {
+      callback(ch && ch.value ? new Buffer(ch.value, 'hex') : new Buffer(0));
+    }
+  };
   wsclient.notify = function (peripheralId, serviceUuid, uuid) { console.log('static run subscribe '+ getServiceNames(serviceUuid, uuid)); };
 
   wsclient.write();
@@ -449,6 +461,10 @@ function setServices(services, callback){
                     var serviceUuid = this.serviceUuid;
                     var uuid = this.uuid;
 
+                    if (uuid === SAP_SIM_UUID) {
+                      return sapSim.onWriteRequest(data, offset, withoutResponse, callback);
+                    }
+
                     console.log('>> Write:  '.blue + getServiceNames(serviceUuid,uuid) + ' : '+ data.toString('hex').blue.inverse + ' (' + utils.hex2a(data.toString('hex'))+')');
                     if (withoutResponse) {
                       dumpLog('< W',peripheralId, serviceUuid, uuid, data);
@@ -511,6 +527,9 @@ function setServices(services, callback){
                     var serviceUuid = this.serviceUuid;
                     var uuid = this.uuid;
 
+                    if (uuid === SAP_SIM_UUID) {
+                      return sapSim.onSubscribe(updateValueCallback);
+                    }
 
                     if (servicesLookup[serviceUuid]) {
                       var serviceName = servicesLookup[serviceUuid].name;

@@ -1,0 +1,11 @@
+{
+    "id": "7ba090c1d0e5",
+    "eir": "02010210ff7500010002000103ff0000430000240319c000",
+    "scanResponse": "1d0947616c6178792057617463683420436c617373696320283256505a29",
+    "decodedNonEditable": {
+        "localName": "Galaxy Watch4 Classic (2VPZ)",
+        "manufacturerDataHex": "7500010002000103ff000043000024",
+        "manufacturerDataAscii": "u          C  $",
+        "serviceUuids": []
+    }
+}
