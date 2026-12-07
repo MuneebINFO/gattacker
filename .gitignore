@@ -4,3 +4,6 @@ node_modules/
 sap-sim2.js
 devices/*.adv.json
 !devices/7ba090c1d0e5_Galaxy-Watch4-Classic-2VPZ-.adv.json
+__pycache__/
+*.bak-echo-*
+handoff_debug.log

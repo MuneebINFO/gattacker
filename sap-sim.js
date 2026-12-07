@@ -16,6 +16,8 @@
 
 const crypto = require('crypto');
 const zlib = require('zlib');
+const fs = require('fs');
+const { spawn } = require('child_process');
 
 function tlv(type, payload) {
   const header = Buffer.alloc(5);
@@ -43,8 +45,9 @@ function makeFakeCompressedCertChain() {
 }
 
 class SapSim {
-  constructor(log) {
+  constructor(log, onClassicHandoff) {
     this.log = log || function () {};
+    this.onClassicHandoff = onClassicHandoff || function () {};
     this.rxType = null;
     this.rxLen = 0;
     this.rxBuf = Buffer.alloc(0);
@@ -146,13 +149,17 @@ class SapSim {
     };
     this.log('>> SAP-SIM sending msg_mode_change_response ' + JSON.stringify(data));
     this._notify(tlv(2, jsonMsg('msg_mode_change_response', data)));
+    if (category === 2) {
+      this.log('>> SAP-SIM stopping BLE advertising, handing off to Classic');
+      this.onClassicHandoff();
+    }
   }
 
   _sendAccountVerify(accountType) {
     const data = {
       status: 2, // AccountMode.VERIFIED
       account_type: accountType || 'com.osp.app.signin',
-      stored_address: '74:F4:41:F7:F4:90',
+      stored_address: '74:F4:41:F7:F4:92',
       address: 'F8:5B:6E:C2:AE:A8'
     };
     this.log('>> SAP-SIM sending msg_account_verify ' + JSON.stringify(data));

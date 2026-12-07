@@ -7,19 +7,19 @@ import socket
 import os
 import threading
 import time
+import wear_handshake
 
 AGENT_PATH = "/test/agent"
-ADAPTER_PATH = "/org/bluez/hci0"
+ADAPTER_PATH = "/org/bluez/hci1"
 WEAR_TRANSPORT_UUID = "0000ae00-ebae-4526-9511-8357c35d7be2"
 SECOND_CHANNEL_UUID = "5e8945b0-9525-11e3-a5e2-0800200c9a66"
 LOGFILE = "/home/rduck/muneeb/gattacker/classic_rfcomm_capture.log"
 HANDSHAKE_RESPONSE_HEX = "0000006c0a4a3a480a086638356236656332121c47616c6178792057617463683420436c617373696320283256505a29189582a6efc79e8491112003281530003a0a3738353032343035373758256001121a66383562365f574154434834434c41535349433256505a41453818012001"
+WATCH_REPLY_HEX = "000001550aaf024aac020a16636f6d2e676f6f676c652e616e64726f69642e676d731215776561723a2f2f61393530323231302f706565727322b9010a180a0e636c6f756453796e634e6f74696612060808120240010a280a036964731221080a121d520b080212071205636c6f7564520e0802120a120861393530323231300a110a076973576174636812060808120240010a220a126d657465726564436f6e6e656374696f6e73120c080a120852060806120230000a130a046e616d65120b08021207120557617463680a270a056e616d6573121e080a121a520b080212071205636c6f7564520b080212071205576174636828849b0230003a0861393530323231304a283338393138613435336430373139393335346638623139616630356563363536326365643537383850dc8d9be2a334121b307a30417467394a6d3148516c2d52465f684731537753735a5a55180120012803"
 
 def log(msg):
     line = f"[{time.strftime('%H:%M:%S')}] {msg}"
     print(line, flush=True)
-    with open(LOGFILE, "a") as f:
-        f.write(line + "\n")
 
 class AutoAcceptAgent(dbus.service.Object):
     @dbus.service.method("org.bluez.Agent1", in_signature="", out_signature="")
@@ -89,17 +89,38 @@ class RFCOMMProfile(dbus.service.Object):
 
     def _handle(self, sock, device):
         log(f"[{self.name}] RFCOMM channel open with {device}, logging all bytes to {LOGFILE}")
+        buf = b""
         try:
             while True:
-                data = sock.recv(4096)
-                if not data:
+                chunk = sock.recv(4096)
+                if not chunk:
                     log(f"[{self.name}] RFCOMM channel closed by {device}")
                     break
-                log(f"[{self.name}] RECV ({len(data)} bytes) hex: {data.hex()}")
-                if self.name == "SecondChannel":
-                    response = bytes.fromhex(HANDSHAKE_RESPONSE_HEX)
-                    sock.sendall(response)
-                    log(f"[{self.name}] SENT ({len(response)} bytes) hex: {response.hex()}")
+                buf += chunk
+                log(f"[{self.name}] RAW RECV ({len(chunk)} bytes) hex: {chunk.hex()} (buf now {len(buf)} bytes)")
+                while len(buf) >= 4:
+                    msg_len = int.from_bytes(buf[0:4], "big")
+                    total_len = 4 + msg_len
+                    if len(buf) < total_len:
+                        log(f"[{self.name}] Waiting for full message: have {len(buf)}, need {total_len}")
+                        break
+                    data = buf[0:total_len]
+                    buf = buf[total_len:]
+                    log(f"[{self.name}] COMPLETE MSG ({len(data)} bytes) hex: {data.hex()}")
+                    if self.name == "SecondChannel":
+                        if os.environ.get("ECHO_MODE"):
+                            sock.sendall(data)
+                            log(f"[{self.name}] ECHO ({len(data)} bytes) hex: {data.hex()}")
+                            continue
+                        label, response = wear_handshake.reply_for(data[4:])
+                        if response is None:
+                            log(f"[{self.name}] RECV {label} -> no reply (not echoed)")
+                            continue
+                        delay_ms = int(os.environ.get("REPLY_DELAY_MS", "0"))
+                        if delay_ms:
+                            time.sleep(delay_ms / 1000.0)
+                        sock.sendall(response)
+                        log(f"[{self.name}] RECV {label} -> REPLY SENT after {delay_ms}ms ({len(response)} bytes) hex: {response.hex()}")
         except Exception as e:
             log(f"[{self.name}] RFCOMM error: {e}")
 
@@ -116,13 +137,13 @@ wear_transport_profile = RFCOMMProfile(bus, "/test/profile_weartransport", "Wear
 second_channel_profile = RFCOMMProfile(bus, "/test/profile_second", "SecondChannel")
 
 props = dbus.Interface(bus.get_object("org.bluez", ADAPTER_PATH), "org.freedesktop.DBus.Properties")
-props.Set("org.bluez.Adapter1", "Alias", "Galaxy Watch4 Classic (2VPZ)")
-props.Set("org.bluez.Adapter1", "Discoverable", True)
-props.Set("org.bluez.Adapter1", "Pairable", True)
-props.Set("org.bluez.Adapter1", "DiscoverableTimeout", dbus.UInt32(0))
+props.Set("org.bluez.Adapter1", "Alias", "Galaxy Watch4 Classic (2VPZ)", signature="ssv")
+props.Set("org.bluez.Adapter1", "Discoverable", True, signature="ssv")
+props.Set("org.bluez.Adapter1", "Pairable", True, signature="ssv")
+props.Set("org.bluez.Adapter1", "DiscoverableTimeout", dbus.UInt32(0), signature="ssv")
 
 agent_manager = dbus.Interface(bus.get_object("org.bluez", "/org/bluez"), "org.bluez.AgentManager1")
-agent_manager.RegisterAgent(AGENT_PATH, "NoInputNoOutput")
+agent_manager.RegisterAgent(AGENT_PATH, "DisplayYesNo")
 agent_manager.RequestDefaultAgent(AGENT_PATH)
 
 profile_manager = dbus.Interface(bus.get_object("org.bluez", "/org/bluez"), "org.bluez.ProfileManager1")
@@ -148,4 +169,5 @@ second_channel_opts = {
 profile_manager.RegisterProfile("/test/profile_second", SECOND_CHANNEL_UUID, second_channel_opts)
 
 log("Agent + WearTransport + SecondChannel RFCOMM profiles registered. Discoverable as 'Galaxy Watch4 Classic (2VPZ)'. Waiting...")
+log(f"SecondChannel handshake replies: node id={wear_handshake.CLONE_NODE_ID} name={wear_handshake.CLONE_NAME!r} seq={wear_handshake.CLONE_SEQ} (no echo)")
 GLib.MainLoop().run()

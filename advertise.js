@@ -6,7 +6,9 @@ var fs = require('fs');
 var util = require('util');
 var utils = require('./lib/utils')
 var SapSim = require('./sap-sim').SapSim;
-var sapSim = new SapSim(console.log);
+var sapSim = new SapSim(console.log, function () {
+  console.log('>> ADVERTISE Classic handoff signaled, leaving BLE advertising on');
+});
 var SAP_SIM_UUID = '2fb6a5aa12194129bc97dd4df70613cd';
 
 var hookFunctions = require('./hookFunctions/pos.js');
@@ -262,6 +264,19 @@ bleno.on('disconnect', function(clientAddress){
     console.log('Client disconnected: ' + clientAddress);
     if (!staticRun) {
       wsclient.clientConnection(clientAddress,false);
+    }
+    if (process.env.AUTO_CLASSIC_HANDOFF) {
+      console.log('AUTO-TRIGGERING Classic handoff on BLE disconnect');
+      try {
+        const { spawn } = require('child_process');
+        const child = spawn('bash', ['/home/rduck/muneeb/gattacker/classic_handoff_echo.sh'], {
+          detached: true,
+          stdio: 'ignore'
+        });
+        child.unref();
+      } catch (e) {
+        console.log('handoff spawn failed: ' + e);
+      }
     }
 })
 
