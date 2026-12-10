@@ -14,8 +14,6 @@ ADAPTER_PATH = "/org/bluez/hci1"
 WEAR_TRANSPORT_UUID = "0000ae00-ebae-4526-9511-8357c35d7be2"
 SECOND_CHANNEL_UUID = "5e8945b0-9525-11e3-a5e2-0800200c9a66"
 LOGFILE = "/home/rduck/muneeb/gattacker/classic_rfcomm_capture.log"
-HANDSHAKE_RESPONSE_HEX = "0000006c0a4a3a480a086638356236656332121c47616c6178792057617463683420436c617373696320283256505a29189582a6efc79e8491112003281530003a0a3738353032343035373758256001121a66383562365f574154434834434c41535349433256505a41453818012001"
-WATCH_REPLY_HEX = "000001550aaf024aac020a16636f6d2e676f6f676c652e616e64726f69642e676d731215776561723a2f2f61393530323231302f706565727322b9010a180a0e636c6f756453796e634e6f74696612060808120240010a280a036964731221080a121d520b080212071205636c6f7564520e0802120a120861393530323231300a110a076973576174636812060808120240010a220a126d657465726564436f6e6e656374696f6e73120c080a120852060806120230000a130a046e616d65120b08021207120557617463680a270a056e616d6573121e080a121a520b080212071205636c6f7564520b080212071205576174636828849b0230003a0861393530323231304a283338393138613435336430373139393335346638623139616630356563363536326365643537383850dc8d9be2a334121b307a30417467394a6d3148516c2d52465f684731537753735a5a55180120012803"
 
 def log(msg):
     line = f"[{time.strftime('%H:%M:%S')}] {msg}"
@@ -87,6 +85,30 @@ class RFCOMMProfile(dbus.service.Object):
         t = threading.Thread(target=self._handle, args=(sock, device), daemon=True)
         t.start()
 
+    def _push_battery(self, sock):
+        """Fired once after the 1.7/1.8 handshake completes (SYNC(1.8) sent). Proactively
+        publishes a battery DataItem + /w_stf RPC, per the real watch's observed behaviour
+        (galaxy-watch4/recon/wear-bt-classic-protocol-analysis.md section 11bis): no ack is
+        expected or required for either message."""
+        time.sleep(1.5)
+        try:
+            item = wear_handshake.battery_dataitem()
+            sock.sendall(item)
+            log(f"[{self.name}] PUSH battery DataItem ({len(item)} bytes) hex: {item.hex()}")
+        except Exception as e:
+            log(f"[{self.name}] battery DataItem push failed: {e}")
+            return
+        phone_node = wear_handshake.LAST_PHONE_NODE
+        if not phone_node:
+            log(f"[{self.name}] no phone node id captured yet, skipping stf_battery_rsp RPC")
+            return
+        try:
+            rpc = wear_handshake.battery_rpc_response(phone_node)
+            sock.sendall(rpc)
+            log(f"[{self.name}] PUSH stf_battery_rsp RPC to {phone_node} ({len(rpc)} bytes) hex: {rpc.hex()}")
+        except Exception as e:
+            log(f"[{self.name}] stf_battery_rsp push failed: {e}")
+
     def _handle(self, sock, device):
         log(f"[{self.name}] RFCOMM channel open with {device}, logging all bytes to {LOGFILE}")
         buf = b""
@@ -121,6 +143,8 @@ class RFCOMMProfile(dbus.service.Object):
                             time.sleep(delay_ms / 1000.0)
                         sock.sendall(response)
                         log(f"[{self.name}] RECV {label} -> REPLY SENT after {delay_ms}ms ({len(response)} bytes) hex: {response.hex()}")
+                        if label == "SYNC(1.8)":
+                            threading.Thread(target=self._push_battery, args=(sock,), daemon=True).start()
         except Exception as e:
             log(f"[{self.name}] RFCOMM error: {e}")
 
@@ -151,7 +175,7 @@ profile_manager = dbus.Interface(bus.get_object("org.bluez", "/org/bluez"), "org
 wear_transport_opts = {
     "Name": "WearTransport",
     "Role": "server",
-    "RequireAuthentication": dbus.Boolean(False),
+    "RequireAuthentication": dbus.Boolean(True),
     "RequireAuthorization": dbus.Boolean(False),
     "AutoConnect": dbus.Boolean(False),
     "Channel": dbus.UInt16(22),
@@ -161,7 +185,7 @@ profile_manager.RegisterProfile("/test/profile_weartransport", WEAR_TRANSPORT_UU
 second_channel_opts = {
     "Name": "SecondChannel",
     "Role": "server",
-    "RequireAuthentication": dbus.Boolean(False),
+    "RequireAuthentication": dbus.Boolean(True),
     "RequireAuthorization": dbus.Boolean(False),
     "AutoConnect": dbus.Boolean(False),
     "Channel": dbus.UInt16(23),
@@ -169,5 +193,5 @@ second_channel_opts = {
 profile_manager.RegisterProfile("/test/profile_second", SECOND_CHANNEL_UUID, second_channel_opts)
 
 log("Agent + WearTransport + SecondChannel RFCOMM profiles registered. Discoverable as 'Galaxy Watch4 Classic (2VPZ)'. Waiting...")
-log(f"SecondChannel handshake replies: node id={wear_handshake.CLONE_NODE_ID} name={wear_handshake.CLONE_NAME!r} seq={wear_handshake.CLONE_SEQ} (no echo)")
+log(f"SecondChannel handshake replies: node id={wear_handshake.CLONE_NODE_ID} name={wear_handshake.CLONE_NAME!r} seq={wear_handshake.CLONE_SEQ} (no echo, battery push enabled)")
 GLib.MainLoop().run()
